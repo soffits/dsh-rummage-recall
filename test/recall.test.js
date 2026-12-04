@@ -47,7 +47,6 @@ test('a person message is a client prompt: rpcId or principal, kind user', () =>
   assert.equal(isPersonMessage(web('a', 'hi')), true)
   assert.equal(isPersonMessage(telegram('a', 'hi')), true)
   assert.equal(isPersonMessage({ role: 'user', content: text('x'), source: { kind: 'user', principal: { kind: 'oidc-user' } } }), true)
-  // a plain user message: a person in a top-level session (ACP), the parent's brief in a subagent's
   const plain = { role: 'user', content: text('do this'), source: { kind: 'user' } }
   assert.equal(isPersonMessage(plain), true)
   assert.equal(isPersonMessage(plain, { subagent: true }), false)
@@ -55,13 +54,11 @@ test('a person message is a client prompt: rpcId or principal, kind user', () =>
   assert.equal(isSubagent({ session: { header: { delegationDepth: 1, parentSession: 'p' } } }), true)
   assert.equal(isSubagent({ session: { header: { delegationDepth: 0 } } }), false)
   assert.equal(isSubagent({ id: 'x' }), false)
-  // the Telegram bot's claim marker
   assert.equal(isPersonMessage({ role: 'user', content: text('x'), source: { kind: 'user', rpcId: 'telegram-claim:1' } }), false)
   for (const kind of ['schedule', 'agent-message', 'subagent-settled', 'tool-jobs', 'tool', 'telegram-sender', 'oidc-sender', SOURCE_KIND]) {
     assert.equal(isPersonMessage({ role: 'user', content: text('x'), source: { kind, rpcId: 'r', principal: { kind: 'cron-job' } } }), false, kind)
   }
   assert.equal(isPersonMessage({ role: 'assistant', content: text('x'), source: { kind: 'user', rpcId: 'r' } }), false)
-  // agents prompting through a client: another session's brief, a job's prompt, an outside script
   for (const kind of ['dsh-session', 'cron-job', 'external']) {
     assert.equal(isPersonMessage({ role: 'user', content: text('x'), source: { kind: 'user', rpcId: 'r', principal: { kind, id: 'a' } } }), false, kind)
   }
@@ -171,7 +168,6 @@ test('a timeout adds nothing, logs once per outage and records the skip after th
   await step([web('t2', 'slow again')])
   assert.equal(warnings.length, 1)
   assert.match(warnings[0], /timeout/)
-  // the record waits for the person's message to be in the log
   assert.equal(records.length, 0)
   const session = { id: 'session-abc' }
   recall.onSessionEvent(session, { type: 'user/message', data: { id: 't1' } })
@@ -183,7 +179,6 @@ test('a timeout adds nothing, logs once per outage and records the skip after th
   assert.equal(records[0].data.reason, 'timeout')
   assert.equal(records[0].data.messageId, 't1')
   assert.equal(records[0].data.turn, 1)
-  // a working recall ends the outage; the next failure logs again
   await step([web('ok', 'fine now')])
   await step([web('t3', 'slow once more')])
   assert.equal(warnings.length, 2)

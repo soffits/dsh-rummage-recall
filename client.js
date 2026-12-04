@@ -8,12 +8,9 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
 
-    /** Locale namespace, Chat node kind and Host source kind of the leads message. */
     const NS = 'rummage-recall'
     const KIND = 'rummage-recall'
-    /** The Host's log-only record of a recall that added nothing. */
     const RECORD_TYPE = 'plugin:rummage-recall/outcome'
-    /** The host's status route for the badge. */
     const STATUS_URL = 'api/dsh-rummage-recall/status'
 
     const en = {
@@ -36,11 +33,6 @@ window.__ModuleLoader__.load({
       injected: '附在消息后的内容',
       memory: '记忆',
     }
-
-    // -------------------------------------------------------------------------------------------
-    // Chat Definition: the leads message and the record of a skipped recall become one row each
-    // among the turn's work rows, like a tool call. The model's copy of the leads is unchanged; the
-    // record is log-only and never reaches a model.
 
     function matchLead(event) {
       if (event?.type !== 'user/message' || event.surfaceOp !== 'append') return null
@@ -69,13 +61,11 @@ window.__ModuleLoader__.load({
       return typeof value === 'string' ? value : ''
     }
 
-    /** The index part of rummage's status object. */
     function indexOf(meta) {
       const index = meta?.index
       return typeof index === 'object' && index !== null && !Array.isArray(index) ? index : null
     }
 
-    /** A memory pause as one line: rummage sends `{what, until_local?, ...}` (a bare string from older versions). */
     function pauseLine(value) {
       if (typeof value === 'string') return value
       if (typeof value !== 'object' || value === null || Array.isArray(value)) return ''
@@ -83,27 +73,20 @@ window.__ModuleLoader__.load({
       return str(value.until_local) ? `${what} paused until ${value.until_local}` : `${what} paused`
     }
 
-    /** The pause line: a memory pause on the object or its index, else why indexing stopped. */
     function pausedOf(meta) {
       const index = indexOf(meta)
       return pauseLine(meta?.paused) || pauseLine(index?.paused_memory) || pauseLine(index?.paused)
     }
 
-    /** The scope's name, whether rummage sends the name or its scope object. */
     function scopeOf(meta) {
       return typeof meta?.scope === 'string' ? meta.scope : str(meta?.scope?.name)
     }
 
-    /** What the row and the badge show from rummage's status object. */
     function metaView(meta) {
       const index = indexOf(meta)
       return { scope: scopeOf(meta), paused: pausedOf(meta), indexLine: str(index?.line) }
     }
 
-    /**
-     * Row state from the matched event.
-     * @returns {{ seq: number, time: number, outcome: 'leads' | 'no-match' | 'timeout' | 'error', leads: number | null, durationMs: number | null, text: string }}
-     */
     function readEvent(event) {
       if (event.type === RECORD_TYPE) {
         const reason = event.data.reason
@@ -146,15 +129,12 @@ window.__ModuleLoader__.load({
           anchorSeq: context.state.seq,
           location,
           visibility: 'visible',
-          // In the turn's process disclosure, outside step runs: a step run of its own would fold
-          // the row under a generic "Analysis completed" header.
           groupTree: 'process',
           data: context.state,
         }
       },
     }
 
-    /** The words after the title: "my-project · 3 leads · 180 ms · indexing 120/800 files". */
     function rowSummary(data, t) {
       const parts = []
       if (data.scope) parts.push(data.scope)
@@ -169,10 +149,6 @@ window.__ModuleLoader__.load({
       if (data.indexLine) parts.push(data.indexLine)
       return parts.join(' · ')
     }
-
-    // -------------------------------------------------------------------------------------------
-    // The row. Markup and styles follow the host's tool rows (the skill row), under this plugin's
-    // prefix; only theme tokens are shared.
 
     const svgProps = { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 
@@ -230,18 +206,12 @@ window.__ModuleLoader__.load({
       )
     }
 
-    // -------------------------------------------------------------------------------------------
-    // The badge above the composer: shown only while rummage has something to say about this
-    // session's memory (an index being built, paused, stopped or failed, or memory paused).
-
-    /** Whether the status object has something to show. */
     function badgeView(meta) {
       const index = indexOf(meta)
       const state = str(index?.state)
       const paused = pausedOf(meta)
       const busy = paused !== '' || (state !== '' && state !== 'complete')
       if (!busy) return null
-      // `status --line --json` already puts the memory pause first in `line`; a recall reply sends it apart.
       const text = [pauseLine(meta?.paused), str(index?.line)].filter(Boolean).join(' · ') || paused || state
       const warn = state === 'paused' || state === 'stopped' || state === 'error'
       const details = [str(index?.note), str(index?.error)].filter(Boolean)
@@ -263,7 +233,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Poll every 2 s while there is something to show, every 15 s otherwise, never in a hidden tab. */
     function MemoryBadge(props) {
       const { sessionId, t } = props
       const [meta, setMeta] = React.useState(null)
@@ -363,7 +332,6 @@ window.__ModuleLoader__.load({
           return () => style.remove()
         }, 'dsh-rummage-recall: row styles')
       }
-      // A client without the transcript has no uiConversation; nothing to draw there.
       ctx.inject(['uiConversation'], (scope) => {
         scope.uiConversation.events.register(definition)
       })

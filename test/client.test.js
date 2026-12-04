@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { RECORD_TYPE, SOURCE_KIND } from '../src/recall.js'
 
-/** A React stand-in: elements are plain objects, function components run on render, state is local. */
 function fakeReact() {
   const states = []
   let cursor = 0
@@ -29,7 +28,6 @@ async function loadClient(React) {
   return { id: entry.id, mod: entry.factory((name) => (name === 'react' ? React : undefined)) }
 }
 
-/** Render an element tree, running function components. */
 function render(node, React) {
   if (node === null || node === undefined || typeof node !== 'object') return node
   if (Array.isArray(node)) return node.map((n) => render(n, React))

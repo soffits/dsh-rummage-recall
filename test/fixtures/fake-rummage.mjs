@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Stands in for rummage. `recall --hook` behaves by the words in the prompt:
-//   "slow"  sleeps 5 s, "crash" exits 2, "garbage" prints non-JSON, "nothing" finds nothing,
-//   anything else answers with two leads that echo the prompt, the session id and the arguments.
-// With FAKE_RUMMAGE_STATE set to a file, replies also carry a `rummage` status object: the scope is
-// the cwd's base name, the index is "building" for the first three recalls and then "complete",
-// and `status --line --json`, `pause` and `resume` read and change that file.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 

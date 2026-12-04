@@ -1,8 +1,3 @@
-/**
- * @soffits/dsh-rummage-recall: before a step that carries a person's message,
- * ask `rummage recall --hook` for leads from the user's own files and chats and
- * add them right after that message. See README.md.
- */
 import z from '@deepseek-ai/schemastery'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session'
@@ -24,7 +19,6 @@ export const Config = z.object({
 })
 
 export function apply(ctx, config) {
-  // The live directory (it changes with `working_directory`), else the one the session started in.
   const cwdOfSession = (session) => ctx.get('workingDirectory')?.get(session) ?? session?.header?.cwd
   const status = createStatus({
     config: () => config,
@@ -45,7 +39,6 @@ export function apply(ctx, config) {
   ctx.on('agent/pre-step', (payload, next) => recall.preStep(payload, next))
   ctx.on('session/event', (session, event) => recall.onSessionEvent(session, event))
 
-  // Pausing and resuming memory for the session a person types in; never sent to the model.
   ctx.inject(['commands'], (sub) => {
     sub.commands.register({
       name: 'rummage-pause',
@@ -60,7 +53,6 @@ export function apply(ctx, config) {
     })
   })
 
-  // The badge's status route; present only in hosts that serve the Web GUI.
   ctx.inject(['connection', 'webServer'], (sub) => {
     for (const route of createRoutes(status)) sub.connection.fetch.register(route)
   })

@@ -1,17 +1,6 @@
-/**
- * The Web badge's channel to the host: one exact Fetch route on DSH's shared
- * `/api` channel (`ctx.connection.fetch.register`), behind the same login as
- * the rest of the Web UI. The page POSTs `{ sessionId }` and gets
- * `{ ok: true, value: { rummage } }`, where `rummage` is the newest status
- * object for that session or null.
- */
-
 export const CHANNEL = '/api/dsh-rummage-recall'
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/u
 
-/**
- * @param {{ read: (sessionId: string) => Promise<object | null> }} status
- */
 export function createRoutes(status) {
   return [
     {

@@ -18,6 +18,7 @@ A DeepSeek Harness bundle: a host row on `agent/pre-step` that runs `rummage rec
 - The skip record is a plugin record (`plugin:rummage-recall/outcome`, ignorable) and is appended only after the person's message is in the log, outside that event's delivery.
 - A recall that fails never blocks or changes the message; it logs once per outage.
 - The `rummage` status object is display-only: never put it into the model's text. The badge never opens rummage's index; it stats the progress file rummage names and runs `rummage status`.
+- No comments in code. Names and structure explain it; keep one only when the code cannot be understood without it, or a file header must carry it (licence, tool directive, shebang). Never add a comment that restates a line, narrates a change or describes the setup.
 
 ## Checks
 

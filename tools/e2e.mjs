@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// End-to-end check on a real DSH, in a throwaway DSH_HOME under .e2e/ (never the live one).
-//
-// A scripted OpenAI-compatible model stands in for a real one and logs every request it gets;
-// test/fixtures/fake-rummage.mjs stands in for rummage. Over ACP one session gets three prompts
-// (leads, nothing found, too slow) and one that starts a subagent. The check passes when the
-// leads reach the model right after the prompt they belong to, the skipped recalls leave only a
-// log-only record after their prompt, the subagent's brief and the child's report start no
-// recall, and the session log still opens in a fresh DSH.
-//
-// Usage: node tools/e2e.mjs [--keep]
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync, existsSync } from 'node:fs'
@@ -29,9 +19,6 @@ mkdirSync(work, { recursive: true })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const say = (line) => console.log(`[e2e ${new Date().toISOString().slice(11, 19)}] ${line}`)
 const textOf = (content) => (typeof content === 'string' ? content : (content ?? []).map((p) => p.text ?? '').join(''))
-
-// ---------------------------------------------------------------------------------------------
-// The scripted model: answers OK-<n> to the n-th root prompt, starts a subagent for E2E-SUB.
 
 function decide(body) {
   const messages = body.messages ?? []
@@ -74,7 +61,6 @@ const server = createServer((req, res) => {
     try {
       body = JSON.parse(raw)
     } catch {
-      // answered as "other"
     }
     const decision = decide(body)
     appendFileSync(modelLog, `${JSON.stringify({ at: Date.now(), ...decision, messages: (body.messages ?? []).map((m) => ({ role: m.role, text: textOf(m.content) })) })}\n`)
@@ -83,9 +69,6 @@ const server = createServer((req, res) => {
 })
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 const modelPort = server.address().port
-
-// ---------------------------------------------------------------------------------------------
-// The throwaway DSH
 
 const env = {
   PATH: process.env.PATH,
@@ -196,7 +179,6 @@ class Dsh {
   }
 }
 
-/** DSH writes its zstd logs as one frame per append; Node's one-shot decoder reads only the first. */
 function decodeFrames(buf) {
   const parts = []
   let off = 0
@@ -294,7 +276,6 @@ try {
   const rows = sawLeads?.messages.filter((m) => m.role === 'user').map((m) => m.text) ?? []
   const leadAt = rows.findIndex((t) => t.includes('#aaaa111111'))
   expect(leadAt > 0 && rows[leadAt - 1].includes('E2E one'), 'the model got the leads as a user message right after the prompt')
-  // The timeout record's detail is text only the record holds.
   expect(!requests.some((r) => r.messages.some((m) => m.text.includes('no answer within'))), 'no record text reached the model')
   expect(!JSON.stringify(requests.map((r) => r.messages.filter((m) => m.role === 'system'))).includes('#aaaa111111'), 'nothing went into the system prompt')
   expect(Boolean(childId), `a subagent ran (${childId})`)
