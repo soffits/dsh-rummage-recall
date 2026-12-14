@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Runs on DSH 0.3: the plugin record for a skipped recall is written with `appendPluginRecord` from `@deepseek-ai/dsh-session-store`, where 0.3 moved it, and from `@deepseek-ai/dsh-session` on 0.2.2. Before, the plugin failed to load on 0.3. `engines.dsh` is `>=0.2.2-rc.1 <0.4.0-0`; both session packages are optional peers.
 
