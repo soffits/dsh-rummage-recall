@@ -1,9 +1,13 @@
 import z from '@deepseek-ai/schemastery'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { appendPluginRecord } from '@deepseek-ai/dsh-session'
 import { createRecall } from './src/recall.js'
 import { createStatus } from './src/status.js'
 import { createRoutes } from './src/routes.js'
+
+const { appendPluginRecord } = await import('@deepseek-ai/dsh-session-store').catch((error) => {
+  if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error
+  return import('@deepseek-ai/dsh-session')
+})
 
 export const name = 'rummage-recall'
 
