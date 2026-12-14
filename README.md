@@ -26,7 +26,7 @@ The hook reply is `{"hookSpecificOutput": {"additionalContext": "..."}, "rummage
 
 ## Requirements
 
-- DeepSeek Harness 0.2.2 or later in the 0.2 line, Node 22+.
+- DeepSeek Harness 0.2.2 or later, up to the 0.3 line, Node 22+.
 - rummage on the `PATH` of the DSH process (or set `command`), with an index. Keep `rummage daemon` running or use a rummage version that starts it on demand; without it recall matches exact words only.
 
 ## Install
