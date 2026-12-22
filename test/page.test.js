@@ -70,6 +70,7 @@ test('an old page is rewritten first, and a slow command does not hold the messa
   const gate = new Promise((resolve) => (release = resolve))
   let runs = 0
   const { page, file } = await setup({ command: ['make-page', '--out'] }, {
+    wait: () => new Promise((resolve) => setTimeout(resolve, 5)),
     run: async (command, args) => {
       runs += 1
       assert.deepEqual([command, ...args], ['make-page', '--out'])
