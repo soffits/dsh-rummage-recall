@@ -237,7 +237,7 @@ export function createRecall({ config, createUserMessage, appendRecord, warn, cw
     }
     const silent = prompt === '' && images.length === 0
     const [page, outcome] = await Promise.all([
-      pageFor(payload, sessionId, cwd, last),
+      pageFor(payload, sessionId, cwd, last, people),
       silent ? { kind: 'silent' } : recall(prompt, images, sessionId, cwd, payload?.signal),
     ])
     const at = decision.messages.lastIndexOf(last)

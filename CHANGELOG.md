@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- A now page per person: `page.people` gives the people you name (by the recorded sender, `channel:id`) a file of their own. Everyone else, a message without a recorded sender, and a step that carries messages from different people get `page.file`, so keep that one to what anyone may read. When someone with another page writes in the same chat, they get theirs whole, never a comparison with the other one.
+
 ## 0.4.0
 
 - A now page: with `page.file` set, every chat a person writes in gets one short text file in front of its first message, again after a compaction, and later only the list lines that changed since that chat last saw it. `page.command` keeps the file fresh, `page.models` limits it to the models you name, `page.maxBytes` cuts it at a line. Off by default; subagents and scheduled prompts never get it.

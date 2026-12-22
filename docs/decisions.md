@@ -17,4 +17,5 @@
 - The now page is a message after the person's first one, not an instruction file: instruction files also reach every subagent on any model, and a changed file would be sent again whole.
 - Only list lines are compared between two pages, so a new "made at" line alone sends nothing.
 - A page counts as shown when its message is in the session log, not when it was offered: a step that fails before that offers it again.
+- An unknown sender gets the common page, never the owner's: the default has to be the page that is safe for anyone.
 - An unknown model gets no page when `page.models` is set: a private page that stays home is a smaller loss than one sent to the wrong model.

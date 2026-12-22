@@ -22,6 +22,7 @@ Recall answers what a message asks about. Some facts matter before anyone thinks
 - The whole file goes right after your first message in a chat, and once more after a compaction. Later messages carry only the list lines (`- ...`) that were added or removed since that chat last saw the page, or nothing.
 - `page.command` rewrites the file when it is older than `page.refreshMinutes`. The message waits for it at most `page.waitMs`, then goes on with the file as it is. The command runs in the session's folder.
 - With `page.models` set, a model whose `provider/model` contains none of the entries gets no page, and neither does one the plugin can't identify.
+- If more than one person writes to your DSH, `page.people` gives each their own file, picked by the recorded sender. Anyone it doesn't name gets `page.file`, so put only what anyone may read there. A page already sent stays in that chat's history.
 - Subagents, scheduled prompts and messages between agents get none. A page is ordinary chat history once it is sent, so a chat you later move to another model takes it along.
 
 ```yaml
@@ -99,6 +100,7 @@ Set them on the `rummage-recall` row in your profile patch:
 | `maxChars` | `1500` | Size budget of the leads block. |
 | `timeoutMs` | `3000` | A slower recall is dropped and the message goes on without leads. |
 | `page.file` | empty | The now page, a text file; empty means none. |
+| `page.people` | `[]` | People with their own page: `senders` (`channel:id`, e.g. `telegram:12345`) and `file`. |
 | `page.maxBytes` | `3000` | Most bytes of the page; a longer one is cut at a line. |
 | `page.command` | `[]` | Command and arguments that rewrite the file. |
 | `page.refreshMinutes` | `10` | How old the file may get before the command runs. |
