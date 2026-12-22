@@ -3,7 +3,7 @@ import { mkdtemp, readFile, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { bytesOf, changesBetween, createPage, fit, modelAllowed, routeOf } from '../src/page.js'
+import { bytesOf, changesBetween, createPage, fileFor, fit, modelAllowed, routeOf, senderOf } from '../src/page.js'
 
 const PAGE = '# Now\nMade 10:00\n\n## In play\n- trip: 1 May\n- garden\n'
 
@@ -119,4 +119,36 @@ test('a page that never reached the chat is offered again', async () => {
   assert.equal((await raw.forChat('a')).form, 'whole')
   raw.arrived('a')
   assert.equal(await raw.forChat('a'), undefined)
+})
+
+test('each person gets their own page, and anyone unclear gets the common one', () => {
+  const settings = { file: 'all.md', people: [{ senders: ['telegram:1', 'web:a'], file: 'ana.md' }, { senders: ['telegram:2'], file: 'ben.md' }] }
+  assert.equal(fileFor(settings, ['telegram:1']), 'ana.md')
+  assert.equal(fileFor(settings, ['web:a', 'telegram:1']), 'ana.md')
+  assert.equal(fileFor(settings, ['telegram:2']), 'ben.md')
+  for (const senders of [[], [undefined], ['telegram:3'], ['telegram:1', 'telegram:2'], ['telegram:1', undefined]]) {
+    assert.equal(fileFor(settings, senders), 'all.md')
+  }
+  assert.equal(senderOf({ source: { kind: 'user', principal: { channel: 'telegram', id: '1' } } }), 'telegram:1')
+  assert.equal(senderOf({ source: { kind: 'user' } }), undefined)
+})
+
+test('a second person in the chat gets their page whole, without lines of the first', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'page-'))
+  const [all, ana, ben] = ['all.md', 'ana.md', 'ben.md'].map((name) => join(dir, name))
+  await writeFile(all, '# Now\n- trip\n')
+  await writeFile(ana, '# Now\n- trip\n- a present for Ben\n')
+  await writeFile(ben, '# Now\n- trip\n- dentist\n')
+  const config = () => ({ file: all, people: [{ senders: ['t:1'], file: ana }, { senders: ['t:2'], file: ben }], command: [], models: [], maxBytes: 3000 })
+  const page = createPage({ config, warn: () => {} })
+  const get = async (...senders) => {
+    const found = await page.forChat('a', 'x/y', undefined, senders)
+    page.arrived('a')
+    return found
+  }
+  assert.match((await get('t:1')).text, /present/)
+  const second = await get('t:2')
+  assert.equal(second.form, 'whole')
+  assert.doesNotMatch(second.text, /present/)
+  assert.doesNotMatch((await get(undefined)).text, /present|dentist/)
 })

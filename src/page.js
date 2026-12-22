@@ -27,6 +27,17 @@ export function modelAllowed(models, route) {
   return typeof route === 'string' && models.some((part) => route.toLowerCase().includes(part.toLowerCase()))
 }
 
+export function senderOf(message) {
+  const principal = message?.source?.principal
+  return principal?.channel && principal?.id ? `${principal.channel}:${principal.id}` : undefined
+}
+
+export function fileFor(settings, senders) {
+  const files = new Set((senders.length === 0 ? [undefined] : senders).map((sender) =>
+    (sender && (settings.people ?? []).find((person) => person.file && person.senders?.includes(sender))?.file) || settings.file))
+  return files.size === 1 ? [...files][0] : settings.file
+}
+
 export function expandHome(file) {
   return file === '~' || file.startsWith('~/') ? join(homedir(), file.slice(1)) : file
 }
@@ -122,10 +133,11 @@ export function createPage({ config, warn, run = runCommand, clock = Date.now, w
     await Promise.race([refreshing, wait(settings.waitMs)])
   }
 
-  async function forChat(sessionId, route, cwd) {
+  async function forChat(sessionId, route, cwd, senders = []) {
     const settings = config()
     if (!settings?.file || !modelAllowed(settings.models, route)) return undefined
-    const path = expandHome(settings.file)
+    const file = fileFor(settings, senders)
+    const path = expandHome(file)
     let page
     try {
       await refresh(settings, path, cwd)
@@ -136,16 +148,16 @@ export function createPage({ config, warn, run = runCommand, clock = Date.now, w
     }
     if (page === '') return undefined
     if (refreshing === undefined) failing = false
-    const before = shown.get(sessionId)
-    const full = pageText(settings.file, page)
-    if (before === undefined) {
-      remember(offered, sessionId, page)
+    const seen = shown.get(sessionId)
+    const full = pageText(file, page)
+    if (seen?.file !== file) {
+      remember(offered, sessionId, { file, page })
       return { text: full, form: 'whole' }
     }
-    const changes = changesBetween(before, page)
+    const changes = changesBetween(seen.page, page)
     if (changes.added.length + changes.gone.length === 0) return undefined
-    remember(offered, sessionId, page)
-    const short = changeText(settings.file, changes)
+    remember(offered, sessionId, { file, page })
+    const short = changeText(file, changes)
     return bytesOf(short) < bytesOf(full) ? { text: short, form: 'changes' } : { text: full, form: 'whole' }
   }
 

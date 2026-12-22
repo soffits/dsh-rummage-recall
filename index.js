@@ -1,7 +1,7 @@
 import z from '@deepseek-ai/schemastery'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { createRecall } from './src/recall.js'
-import { PAGE_KIND, bytesOf, createPage, routeOf } from './src/page.js'
+import { PAGE_KIND, bytesOf, createPage, routeOf, senderOf } from './src/page.js'
 import { createStatus } from './src/status.js'
 import { createRoutes } from './src/routes.js'
 
@@ -23,6 +23,10 @@ export const Config = z.object({
     .description('A recall slower than this is dropped and the message goes on without leads.'),
   page: z.object({
     file: z.string().default('').description('A short text file every chat gets with its first message, after a compaction and when a list line changed; empty means none.'),
+    people: z.array(z.object({
+      senders: z.array(z.string()).default([]).description('Who this is, as channel:id of the recorded sender, e.g. telegram:12345.'),
+      file: z.string().default('').description('The page for that person.'),
+    })).default([]).description('People with a page of their own. Anyone else, and a message without a recorded sender, gets `file`.'),
     maxBytes: z.natural().min(200).max(20000).default(3000).description('Most bytes of the page.'),
     command: z.array(z.string()).default([]).description('Rewrites the file (command and arguments), run when it is older than refreshMinutes.'),
     refreshMinutes: z.natural().min(1).max(1440).default(10).description('How old the file may get before the command runs.'),
@@ -41,8 +45,8 @@ export function apply(ctx, config) {
     },
   })
   const page = createPage({ config: () => config.page, warn: (line) => ctx.logger.warn(line) })
-  const pageFor = async (payload, sessionId, cwd, message) => {
-    const found = await page.forChat(sessionId, routeOf(payload), cwd)
+  const pageFor = async (payload, sessionId, cwd, message, people) => {
+    const found = await page.forChat(sessionId, routeOf(payload), cwd, people.map(senderOf))
     if (found === undefined) return undefined
     const what = found.form === 'whole' ? 'now page' : 'now page, what changed'
     return createUserMessage({
