@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- The page of the right person every time: a channel that records the sender in its own `agent/pre-step` hook, and loaded before this plugin, did so only after the page was picked, so that person got the common page. The plugin now always looks last, whatever the load order.
+
 ## 0.5.0
 
 - A now page per person: `page.people` gives the people you name (by the recorded sender, `channel:id`) a file of their own. Everyone else, a message without a recorded sender, and a step that carries messages from different people get `page.file`, so keep that one to what anyone may read. When someone with another page writes in the same chat, they get theirs whole, never a comparison with the other one.

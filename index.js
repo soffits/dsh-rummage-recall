@@ -1,6 +1,6 @@
 import z from '@deepseek-ai/schemastery'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { createRecall } from './src/recall.js'
+import { createRecall, listenForMessages } from './src/recall.js'
 import { PAGE_KIND, bytesOf, createPage, routeOf, senderOf } from './src/page.js'
 import { createStatus } from './src/status.js'
 import { createRoutes } from './src/routes.js'
@@ -64,7 +64,7 @@ export function apply(ctx, config) {
     pageFor,
     imagePath: (ref) => ctx.get('attachments')?.imageHostPath(ref),
   })
-  ctx.on('agent/pre-step', (payload, next) => recall.preStep(payload, next))
+  listenForMessages(ctx, recall)
   ctx.on('session/event', (session, event) => {
     const sessionId = String(session?.header?.id ?? session?.id ?? '')
     if (event?.type === 'compaction/end') page.forget(sessionId)

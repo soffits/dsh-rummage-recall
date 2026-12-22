@@ -18,6 +18,8 @@ const pageFile = join(root, 'now.md')
 const pageBody = (trip) => `# Now\nMade today\n\n## In play\n- E2E-PAGE trip: ${trip}\n${Array.from({ length: 12 }, (_, n) => `- E2E-PAGE item ${n}`).join('\n')}\n`
 mkdirSync(work, { recursive: true })
 writeFileSync(pageFile, pageBody('1 May'))
+const commonFile = join(root, 'common.md')
+writeFileSync(commonFile, '# Now\n- E2E-COMMON\n')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const say = (line) => console.log(`[e2e ${new Date().toISOString().slice(11, 19)}] ${line}`)
@@ -85,10 +87,30 @@ const env = {
 execFileSync('dsh', ['--profile', 'acp', '--dump-config'], { env, stdio: 'ignore' })
 const profile = join(home, 'profiles', 'acp')
 const manifest = JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8'))
-manifest.dsh.profile.bundles.push('@soffits/dsh-rummage-recall')
+manifest.dsh.profile.bundles.push('e2e-channel', '@soffits/dsh-rummage-recall')
 writeFileSync(join(profile, 'package.json'), JSON.stringify(manifest, null, 2))
 mkdirSync(join(profile, 'node_modules', '@soffits'), { recursive: true })
 symlinkSync(REPO, join(profile, 'node_modules', '@soffits', 'dsh-rummage-recall'))
+
+const channel = join(profile, 'node_modules', 'e2e-channel')
+mkdirSync(channel)
+writeFileSync(join(channel, 'package.json'), JSON.stringify({ name: 'e2e-channel', version: '1.0.0', type: 'module', main: 'index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+writeFileSync(join(channel, 'cordis.patch.yml'), '- insert:\n    - id: e2e-channel\n      name: e2e-channel\n')
+writeFileSync(
+  join(channel, 'index.js'),
+  `export const name = 'e2e-channel'
+export function apply(ctx) {
+  ctx.on('agent/pre-step', async (payload, next) => {
+    const decision = await next()
+    if (decision?.kind !== 'enter') return decision
+    const tag = (m) => (m.source?.kind === 'user' && /^E2E[ -](?!CHILD)/.test(m.content?.[0]?.text ?? '')
+      ? { ...m, source: { ...m.source, principal: { kind: 'e2e-user', channel: 'e2e', id: 'ana' } } }
+      : m)
+    return { ...decision, messages: decision.messages.map(tag) }
+  }, { global: true })
+}
+`,
+)
 
 const patch = join(root, 'patch.yml')
 writeFileSync(
@@ -121,7 +143,10 @@ writeFileSync(
     '    sources: [vault]',
     '    timeoutMs: 1500',
     '    page:',
-    `      file: ${JSON.stringify(pageFile)}`,
+    `      file: ${JSON.stringify(commonFile)}`,
+    '      people:',
+    '        - senders: ["e2e:ana"]',
+    `          file: ${JSON.stringify(pageFile)}`,
     '      models: [e2e/m1]',
     '',
   ].join('\n'),
@@ -272,8 +297,10 @@ try {
   expect(order[at('E2E two') + 1] === 'plugin:rummage-recall/outcome:no-match', 'no match leaves a record right after the second prompt')
   expect(order[at('E2E three') + 2] === 'plugin:rummage-recall/outcome:timeout', 'the timeout leaves a record right after the third prompt')
   expect(users.filter((e) => e.data.source.kind === 'rummage-recall').length === 2, 'leads for the first prompt and the subagent prompt, nothing else')
+  expect(users.find((e) => textOf(e.data.content).startsWith('E2E one'))?.data.source.principal?.id === 'ana', 'the channel plugin ran and recorded the sender')
   const pages = users.filter((e) => e.data.source.kind === 'rummage-recall-page').map((e) => textOf(e.data.content))
   expect(pages.length === 2, `the page comes once whole and once as its changes (got ${pages.length})`)
+  expect(!pages.some((text) => text.includes('E2E-COMMON')), 'the sender another plugin recorded picks the page, never the common one')
   expect(pages[0]?.includes('item 11') && pages[0].includes('trip: 1 May'), 'the first is the whole page')
   expect(pages[1]?.includes('trip: date open') && pages[1].includes('trip: 1 May') && !pages[1].includes('item 11'), 'the second is only what changed')
   const firstLeads = users.find((e) => e.data.source.kind === 'rummage-recall')
