@@ -14,3 +14,7 @@
 - Pause and resume are human slash commands (DSH `commands` service): they never reach the model and work from any client that offers commands.
 - Pictures go to rummage as file paths from the attachment store (`attachments.imageHostPath`, DSH's own resolver), not as bytes or ids: rummage reads files, the store's layout stays DSH's business, and every other harness can send `images` the same way.
 - `appendPluginRecord` is imported at load from `@deepseek-ai/dsh-session-store` (DSH 0.3) and, only when that package is missing, from `@deepseek-ai/dsh-session` (0.2.2): one release runs on both, and it must be DSH's own copy because the record is written through the Session class's private method.
+- The now page is a message after the person's first one, not an instruction file: instruction files also reach every subagent on any model, and a changed file would be sent again whole.
+- Only list lines are compared between two pages, so a new "made at" line alone sends nothing.
+- A page counts as shown when its message is in the session log, not when it was offered: a step that fails before that offers it again.
+- An unknown model gets no page when `page.models` is set: a private page that stays home is a smaller loss than one sent to the wrong model.

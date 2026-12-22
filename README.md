@@ -15,6 +15,24 @@ All the recall logic lives in `rummage recall --hook`, the same command Claude C
 - `/rummage-pause [recall|index|all] [2h]` and `/rummage-resume` pause and resume memory (they run `rummage pause|resume --hook` with your words, the session and its folder, and show rummage's answer). Commands never reach the model.
 - Telegram and other chat bridges show nothing extra.
 
+## The now page
+
+Recall answers what a message asks about. Some facts matter before anyone thinks to ask: a trip that moved, a promise made in another chat. If you keep such facts in one short text file, set `page.file` and each chat reads it before its first answer.
+
+- The whole file goes right after your first message in a chat, and once more after a compaction. Later messages carry only the list lines (`- ...`) that were added or removed since that chat last saw the page, or nothing.
+- `page.command` rewrites the file when it is older than `page.refreshMinutes`. The message waits for it at most `page.waitMs`, then goes on with the file as it is. The command runs in the session's folder.
+- With `page.models` set, a model whose `provider/model` contains none of the entries gets no page, and neither does one the plugin can't identify.
+- Subagents, scheduled prompts and messages between agents get none. A page is ordinary chat history once it is sent, so a chat you later move to another model takes it along.
+
+```yaml
+- id: rummage-recall
+  config:
+    page:
+      file: ~/notes/now.md
+      command: [my-now-page, --out, ~/notes/now.md]
+      models: [claude]
+```
+
 ## Where the leads reach the model
 
 - Native routes (OpenAI-compatible, Anthropic, DeepSeek...): a separate user message right after yours, in the same request.
@@ -80,6 +98,12 @@ Set them on the `rummage-recall` row in your profile patch:
 | `maxItems` | `4` | Most leads per message. |
 | `maxChars` | `1500` | Size budget of the leads block. |
 | `timeoutMs` | `3000` | A slower recall is dropped and the message goes on without leads. |
+| `page.file` | empty | The now page, a text file; empty means none. |
+| `page.maxBytes` | `3000` | Most bytes of the page; a longer one is cut at a line. |
+| `page.command` | `[]` | Command and arguments that rewrite the file. |
+| `page.refreshMinutes` | `10` | How old the file may get before the command runs. |
+| `page.waitMs` | `3000` | How long a message waits for the command. |
+| `page.models` | `[]` | Only models whose `provider/model` contains one of these; empty means all. |
 
 ## Privacy
 

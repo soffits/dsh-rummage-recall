@@ -309,3 +309,13 @@ test('the pictures of the prompt go to rummage with its words, and a message of 
   const noFile = { ...web('m4', ''), content: [picture('c')] }
   assert.equal((await harness({}, { imagePath: () => undefined }).step([noFile])).messages.length, 1, 'a picture with no file and no words adds nothing')
 })
+
+test('the page goes after the message and before the leads, also when recall finds nothing', async () => {
+  const pageFor = async (payload, sessionId, cwd, message) => ({ id: 'page', role: 'user', source: { kind: 'p', messageId: message.id }, content: text(sessionId) })
+  const { step } = harness({}, { pageFor })
+  const found = await step([web('m1', 'where is the leak sensor')])
+  assert.deepEqual(found.messages.map((m) => m.id.replace(/^notice-.*/u, 'leads')), ['m1', 'page', 'leads'])
+  const none = harness({ command: '/nonexistent/rummage' }, { pageFor })
+  assert.deepEqual((await none.step([web('m2', 'hello')])).messages.map((m) => m.id), ['m2', 'page'])
+  assert.deepEqual((await none.step([web('m3', '')])).messages.map((m) => m.id), ['m3', 'page'])
+})

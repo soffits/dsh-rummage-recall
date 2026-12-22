@@ -14,7 +14,10 @@ const work = join(root, 'work')
 const modelLog = join(root, 'model.jsonl')
 const rummageLog = join(root, 'rummage.jsonl')
 const rummageState = join(root, 'rummage-state.json')
+const pageFile = join(root, 'now.md')
+const pageBody = (trip) => `# Now\nMade today\n\n## In play\n- E2E-PAGE trip: ${trip}\n${Array.from({ length: 12 }, (_, n) => `- E2E-PAGE item ${n}`).join('\n')}\n`
 mkdirSync(work, { recursive: true })
+writeFileSync(pageFile, pageBody('1 May'))
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const say = (line) => console.log(`[e2e ${new Date().toISOString().slice(11, 19)}] ${line}`)
@@ -117,6 +120,9 @@ writeFileSync(
     `    command: ${JSON.stringify(join(REPO, 'test', 'fixtures', 'fake-rummage.mjs'))}`,
     '    sources: [vault]',
     '    timeoutMs: 1500',
+    '    page:',
+    `      file: ${JSON.stringify(pageFile)}`,
+    '      models: [e2e/m1]',
     '',
   ].join('\n'),
 )
@@ -240,6 +246,7 @@ try {
   const prompt = (text) => dsh.request('session/prompt', { sessionId, prompt: [{ type: 'text', text }] }, 180_000)
   await prompt('E2E one: where did the leak sensor go')
   await prompt('E2E two: nothing to find here')
+  writeFileSync(pageFile, pageBody('date open'))
   await prompt('E2E three: this one is slow')
   await prompt('E2E-SUB: start a subagent')
   await sleep(4000)
@@ -261,10 +268,14 @@ try {
     .map((e) => (e.type === 'user/message' ? `${e.data.source.kind}:${textOf(e.data.content).slice(0, 18)}` : `${e.type}:${e.data.reason}`))
   say(`log order: ${JSON.stringify(order)}`)
   const at = (needle) => order.findIndex((o) => o.includes(needle))
-  expect(order[at('E2E one') + 1]?.startsWith('rummage-recall:'), 'the leads come right after the first prompt')
+  expect(order[at('E2E one') + 1]?.startsWith('rummage-recall-page:') && order[at('E2E one') + 2]?.startsWith('rummage-recall:'), 'the page, then the leads, come right after the first prompt')
   expect(order[at('E2E two') + 1] === 'plugin:rummage-recall/outcome:no-match', 'no match leaves a record right after the second prompt')
-  expect(order[at('E2E three') + 1] === 'plugin:rummage-recall/outcome:timeout', 'the timeout leaves a record right after the third prompt')
+  expect(order[at('E2E three') + 2] === 'plugin:rummage-recall/outcome:timeout', 'the timeout leaves a record right after the third prompt')
   expect(users.filter((e) => e.data.source.kind === 'rummage-recall').length === 2, 'leads for the first prompt and the subagent prompt, nothing else')
+  const pages = users.filter((e) => e.data.source.kind === 'rummage-recall-page').map((e) => textOf(e.data.content))
+  expect(pages.length === 2, `the page comes once whole and once as its changes (got ${pages.length})`)
+  expect(pages[0]?.includes('item 11') && pages[0].includes('trip: 1 May'), 'the first is the whole page')
+  expect(pages[1]?.includes('trip: date open') && pages[1].includes('trip: 1 May') && !pages[1].includes('item 11'), 'the second is only what changed')
   const firstLeads = users.find((e) => e.data.source.kind === 'rummage-recall')
   expect(firstLeads?.data.source.rummage?.scope === 'work' && firstLeads.data.source.rummage.index?.state === 'building', 'the leads message keeps rummage\'s scope and index state')
   const record = events.find((e) => e.type === 'plugin:rummage-recall/outcome')
@@ -275,10 +286,11 @@ try {
   const sawLeads = requests.find((r) => r.messages.some((m) => m.text.includes('#aaaa111111')))
   const rows = sawLeads?.messages.filter((m) => m.role === 'user').map((m) => m.text) ?? []
   const leadAt = rows.findIndex((t) => t.includes('#aaaa111111'))
-  expect(leadAt > 0 && rows[leadAt - 1].includes('E2E one'), 'the model got the leads as a user message right after the prompt')
+  expect(leadAt > 1 && rows[leadAt - 2].includes('E2E one') && rows[leadAt - 1].includes('E2E-PAGE'), 'the model got the page and the leads as user messages right after the prompt')
   expect(!requests.some((r) => r.messages.some((m) => m.text.includes('no answer within'))), 'no record text reached the model')
   expect(!JSON.stringify(requests.map((r) => r.messages.filter((m) => m.role === 'system'))).includes('#aaaa111111'), 'nothing went into the system prompt')
   expect(Boolean(childId), `a subagent ran (${childId})`)
+  expect(!(logs.get(childId) ?? []).some((e) => e.type === 'user/message' && e.data.source.kind === 'rummage-recall-page'), 'the child got no page')
   expect(!(logs.get(childId) ?? []).some((e) => e.type === 'user/message' && e.data.source.kind === 'rummage-recall'), 'the child got no leads')
 
   const stderr = existsSync(dsh.errFile) ? readFileSync(dsh.errFile, 'utf8') : ''
