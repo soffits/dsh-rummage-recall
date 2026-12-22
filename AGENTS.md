@@ -6,6 +6,7 @@ A DeepSeek Harness bundle: a host row on `agent/pre-step` that runs `rummage rec
 
 - `index.js`: the host row. Config schema, the two listeners, the two commands and the badge's route.
 - `src/recall.js`: everything the host does, with no DSH imports (DSH's factories are passed in), so the tests run it on fakes: which messages count as a person's, the hook input, running the command, reading the reply, the leads message, the deferred skip record.
+- `src/page.js`: the now page: which model may see it, refreshing the file, cutting it to size, what each session already saw, and the whole page or only its changes. No DSH imports.
 - `src/status.js`: the newest `rummage` status object per session, refreshed lazily for the badge (progress-file stat, then `rummage status --line --json`), and the pause/resume commands. `src/routes.js`: the badge's `/api/dsh-rummage-recall/status` route.
 - `client.js`: the browser half, loaded by DSH's module loader (one self-contained file, only `react` required). A conversation Definition claims the leads message and the skip record; the row view copies the host's tool-row markup and CSS under the `drr-` prefix.
 - `test/`: unit tests; `test/fixtures/fake-rummage.mjs` stands in for rummage (its behaviour follows words in the prompt; with `FAKE_RUMMAGE_STATE` it also plays index progress, `status` and pause/resume).

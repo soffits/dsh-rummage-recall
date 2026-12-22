@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- A now page: with `page.file` set, every chat a person writes in gets one short text file in front of its first message, again after a compaction, and later only the list lines that changed since that chat last saw it. `page.command` keeps the file fresh, `page.models` limits it to the models you name, `page.maxBytes` cuts it at a line. Off by default; subagents and scheduled prompts never get it.
+
 ## 0.3.1
 
 - Runs on DSH 0.3: the plugin record for a skipped recall is written with `appendPluginRecord` from `@deepseek-ai/dsh-session-store`, where 0.3 moved it, and from `@deepseek-ai/dsh-session` on 0.2.2. Before, the plugin failed to load on 0.3. `engines.dsh` is `>=0.2.2-rc.1 <0.4.0-0`; both session packages are optional peers.

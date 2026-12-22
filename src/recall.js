@@ -176,7 +176,7 @@ function bound(collection, limit) {
   }
 }
 
-export function createRecall({ config, createUserMessage, appendRecord, warn, cwdOf = () => undefined, onMeta = () => {}, imagePath = () => undefined, run = runCommand, now = () => performance.now(), defer = setImmediate }) {
+export function createRecall({ config, createUserMessage, appendRecord, warn, cwdOf = () => undefined, onMeta = () => {}, pageFor = async () => undefined, imagePath = () => undefined, run = runCommand, now = () => performance.now(), defer = setImmediate }) {
   const handled = new Set()
   const pending = new Map()
   let failing = false
@@ -227,7 +227,6 @@ export function createRecall({ config, createUserMessage, appendRecord, warn, cw
     bound(handled, MAX_REMEMBERED)
     const prompt = people.map(promptOf).filter((text) => text !== '').join('\n\n')
     const images = people.flatMap((message) => imagesOf(message, imagePath)).slice(0, MAX_IMAGES)
-    if (prompt === '' && images.length === 0) return decision
     const last = people.at(-1)
     const sessionId = String(payload?.agent?.id ?? payload?.agent?.session?.id ?? '')
     let cwd
@@ -236,8 +235,18 @@ export function createRecall({ config, createUserMessage, appendRecord, warn, cw
     } catch {
       cwd = undefined
     }
-    const outcome = await recall(prompt, images, sessionId, cwd, payload?.signal)
-    if (outcome.kind === 'aborted') return decision
+    const silent = prompt === '' && images.length === 0
+    const [page, outcome] = await Promise.all([
+      pageFor(payload, sessionId, cwd, last),
+      silent ? { kind: 'silent' } : recall(prompt, images, sessionId, cwd, payload?.signal),
+    ])
+    const at = decision.messages.lastIndexOf(last)
+    const withNotices = (...notices) => {
+      const added = notices.filter((notice) => notice !== undefined)
+      if (added.length === 0) return decision
+      return { ...decision, messages: [...decision.messages.slice(0, at + 1), ...added, ...decision.messages.slice(at + 1)] }
+    }
+    if (outcome.kind === 'aborted' || outcome.kind === 'silent') return withNotices(page)
     if (outcome.meta !== undefined) onMeta(sessionId, cwd, outcome.meta)
     if (outcome.kind === 'skipped') {
       pending.set(last.id, {
@@ -249,7 +258,7 @@ export function createRecall({ config, createUserMessage, appendRecord, warn, cw
         ...(typeof payload?.turn === 'number' ? { turn: payload.turn } : {}),
       })
       bound(pending, MAX_REMEMBERED)
-      return decision
+      return withNotices(page)
     }
     const notice = createUserMessage({
       content: [{ type: 'text', text: outcome.text }],
@@ -263,8 +272,7 @@ export function createRecall({ config, createUserMessage, appendRecord, warn, cw
         messageId: last.id,
       },
     })
-    const at = decision.messages.lastIndexOf(last)
-    return { ...decision, messages: [...decision.messages.slice(0, at + 1), notice, ...decision.messages.slice(at + 1)] }
+    return withNotices(page, notice)
   }
 
   function onSessionEvent(session, event) {

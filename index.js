@@ -1,6 +1,7 @@
 import z from '@deepseek-ai/schemastery'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { createRecall } from './src/recall.js'
+import { PAGE_KIND, bytesOf, createPage, routeOf } from './src/page.js'
 import { createStatus } from './src/status.js'
 import { createRoutes } from './src/routes.js'
 
@@ -20,6 +21,14 @@ export const Config = z.object({
   maxChars: z.natural().min(200).max(20000).default(1500).description('Size budget of the leads block, in characters.'),
   timeoutMs: z.natural().min(100).max(60000).default(3000)
     .description('A recall slower than this is dropped and the message goes on without leads.'),
+  page: z.object({
+    file: z.string().default('').description('A short text file every chat gets with its first message, after a compaction and when a list line changed; empty means none.'),
+    maxBytes: z.natural().min(200).max(20000).default(3000).description('Most bytes of the page.'),
+    command: z.array(z.string()).default([]).description('Rewrites the file (command and arguments), run when it is older than refreshMinutes.'),
+    refreshMinutes: z.natural().min(1).max(1440).default(10).description('How old the file may get before the command runs.'),
+    waitMs: z.natural().min(0).max(60000).default(3000).description('How long a message waits for the command; after that it goes on with the file as it is.'),
+    models: z.array(z.string()).default([]).description('Only models whose provider/model contains one of these; empty means all.'),
+  }).default({}).description('A page of current facts for every chat.'),
 })
 
 export function apply(ctx, config) {
@@ -31,6 +40,16 @@ export function apply(ctx, config) {
       return session === undefined ? undefined : cwdOfSession(session)
     },
   })
+  const page = createPage({ config: () => config.page, warn: (line) => ctx.logger.warn(line) })
+  const pageFor = async (payload, sessionId, cwd, message) => {
+    const found = await page.forChat(sessionId, routeOf(payload), cwd)
+    if (found === undefined) return undefined
+    const what = found.form === 'whole' ? 'now page' : 'now page, what changed'
+    return createUserMessage({
+      content: [{ type: 'text', text: found.text }],
+      source: { kind: PAGE_KIND, form: 'notice', summary: `${what} · ${bytesOf(found.text)} bytes`, messageId: message.id },
+    })
+  }
   const recall = createRecall({
     config: () => config,
     createUserMessage,
@@ -38,10 +57,16 @@ export function apply(ctx, config) {
     warn: (line) => ctx.logger.warn(line),
     cwdOf: (agent) => cwdOfSession(agent?.session),
     onMeta: status.remember,
+    pageFor,
     imagePath: (ref) => ctx.get('attachments')?.imageHostPath(ref),
   })
   ctx.on('agent/pre-step', (payload, next) => recall.preStep(payload, next))
-  ctx.on('session/event', (session, event) => recall.onSessionEvent(session, event))
+  ctx.on('session/event', (session, event) => {
+    const sessionId = String(session?.header?.id ?? session?.id ?? '')
+    if (event?.type === 'compaction/end') page.forget(sessionId)
+    if (event?.type === 'user/message' && event.data?.source?.kind === PAGE_KIND) page.arrived(sessionId)
+    recall.onSessionEvent(session, event)
+  })
 
   ctx.inject(['commands'], (sub) => {
     sub.commands.register({
