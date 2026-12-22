@@ -9,6 +9,7 @@ import {
   imagesOf,
   isPersonMessage,
   isSubagent,
+  listenForMessages,
   metaOf,
   parseReply,
   promptOf,
@@ -318,4 +319,25 @@ test('the page goes after the message and before the leads, also when recall fin
   const none = harness({ command: '/nonexistent/rummage' }, { pageFor })
   assert.deepEqual((await none.step([web('m2', 'hello')])).messages.map((m) => m.id), ['m2', 'page'])
   assert.deepEqual((await none.step([web('m3', '')])).messages.map((m) => m.id), ['m3', 'page'])
+})
+
+test('the sender a channel records in its own hook is known, whichever plugin loaded first', async () => {
+  const untagged = { id: 'm1', role: 'user', content: text('hi'), source: { kind: 'user', rpcId: 'telegram:1:m1' } }
+  const tag = async (_payload, next) => {
+    const decision = await next()
+    return { ...decision, messages: decision.messages.map((m) => (m.id === 'm1' ? telegram('m1', 'hi') : m)) }
+  }
+  for (const channelFirst of [true, false]) {
+    const hooks = []
+    const ctx = { on: (_name, hook, options = {}) => hooks[options.prepend ? 'unshift' : 'push'](hook) }
+    const seen = []
+    const { recall } = harness({}, { pageFor: async (_payload, _sessionId, _cwd, _message, people) => void seen.push(...people.map((m) => m.source.principal?.id)) })
+    if (channelFirst) ctx.on('agent/pre-step', tag)
+    listenForMessages(ctx, recall)
+    if (!channelFirst) ctx.on('agent/pre-step', tag)
+    const payload = { agent: { id: 's' }, messages: [untagged], turn: 1, step: 1, signal: new AbortController().signal }
+    const run = (at) => (at === hooks.length ? Promise.resolve({ kind: 'enter', messages: [untagged] }) : hooks[at](payload, () => run(at + 1)))
+    await run(0)
+    assert.deepEqual(seen, ['1'], channelFirst ? 'channel first' : 'channel last')
+  }
 })

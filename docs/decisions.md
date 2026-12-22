@@ -19,3 +19,4 @@
 - A page counts as shown when its message is in the session log, not when it was offered: a step that fails before that offers it again.
 - An unknown sender gets the common page, never the owner's: the default has to be the page that is safe for anyone.
 - An unknown model gets no page when `page.models` is set: a private page that stays home is a smaller loss than one sent to the wrong model.
+- The `agent/pre-step` listener is prepended: channels add the sender in the same hook, and only the outermost listener sees the messages as they are recorded, whatever loaded or reloaded first.

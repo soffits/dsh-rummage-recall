@@ -292,3 +292,7 @@ export function createRecall({ config, createUserMessage, appendRecord, warn, cw
 
   return { preStep, onSessionEvent, recall, get pendingCount() { return pending.size } }
 }
+
+export function listenForMessages(ctx, recall) {
+  ctx.on('agent/pre-step', (payload, next) => recall.preStep(payload, next), { prepend: true })
+}
