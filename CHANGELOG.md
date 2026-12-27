@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- Runs on DSH 0.4 as well: `engines.dsh` now ends below 0.5 (it was `<0.4.0-0`). Checked on DSH 0.4.0-rc.1; 0.3 keeps working.
+
 ## 0.5.1
 
 - The page of the right person every time: a channel that records the sender in its own `agent/pre-step` hook, and loaded before this plugin, did so only after the page was picked, so that person got the common page. The plugin now always looks last, whatever the load order.
